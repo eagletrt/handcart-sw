@@ -235,6 +235,10 @@ class Handcart:
             if cause_id is None:
                 cause_id = change_id
             self._record_transition(new_transition, inputs, cause_id)
+        if inputs.command is Command.RESET and self.bms.state is TsacState.ERROR:
+            # a latched BMS fault never clears on its own: this forces it through a power cycle.
+            # RESET stays refused by cannot_reset until the mainboard actually comes back clean.
+            send(self._bms_bus, self.bms.mainboard_reset_command())
         if (
             self._recorder is not None
             and out.state not in UNSAMPLED_STATES

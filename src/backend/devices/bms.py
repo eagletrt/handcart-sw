@@ -119,6 +119,10 @@ class Bms:
         """Start or stop passive balancing: cells above the lowest + threshold (V) are bled."""
         return encode(self._db, "RaspberryTsacBalancingSet", start=int(start), threshold=threshold)
 
+    def mainboard_reset_command(self) -> Frame:
+        """One shot: forces the mainboard through a power cycle, the only way out of a latched fault."""
+        return encode(self._db, "TsacMainboardFlashingRX")
+
     # frame readers
 
     def _read(self, message: str, handler: Callable[[Signals], None]) -> None:
