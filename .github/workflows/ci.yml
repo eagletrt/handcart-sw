@@ -18,6 +18,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
 
       - name: Fetch submodules
         run: git submodule update --init --recursive
