@@ -17,7 +17,7 @@ from backend.canbus import load_dbc
 from backend.canbus.bus import receive, send
 from backend.canbus.periodic import Periodic
 from backend.core import ChargeFsm, Event, Inputs, Outputs, Transition
-from backend.core.checks import BMS_HV_STATES, BMS_BALANCING_STATES, setpoint_problem
+from backend.core.checks import BMS_BALANCING_STATES, BMS_HV_STATES, setpoint_problem
 from backend.devices.bms import Bms
 from backend.devices.charger import LittleSic
 from backend.hal import Hal
@@ -323,7 +323,6 @@ class Handcart:
             self._ts_on_sent = out.ts_on
         elif out.ts_on and due("ts on keepalive", timing.bms_keepalive_period, now):
             send(self._bms_bus, self.bms.ts_command(True, keep=self._ts_keep()))
-
 
         # the BMS stops balancing if it gets no request for a while, so repeat the request while balancing
         if out.balancing != self._balancing_sent:

@@ -265,7 +265,9 @@ def test_a_lost_ts_off_is_sent_again_while_the_airs_stay_closed(cfg, primary):
         bus.incoming.append(can.Message(arbitration_id=status.frame_id, data=ts_on, is_extended_id=False))
         handcart.tick()
     ts_off = [
-        m for m in bus.sent if m.arbitration_id == bms_set.frame_id and bms_set.decode(m.data)["status"] == "OFF"
+        m
+        for m in bus.sent
+        if m.arbitration_id == bms_set.frame_id and bms_set.decode(m.data)["status"] == "OFF"
     ]
     assert len(ts_off) >= 5 + 3  # the first burst, then once a second
 

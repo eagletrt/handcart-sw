@@ -37,7 +37,9 @@ class SimBms:
         self.state = TsacState.IDLE
         self.ts_voltage = 0.0
         self.current = 0.0
-        self.faults: set[str] = set()  # TsacMainboardStatusFlags fault_* flags to report, set from outside to test
+        self.faults: set[str] = (
+            set()
+        )  # TsacMainboardStatusFlags fault_* flags to report, set from outside to test
         self.high_cell = False  # report the first cell above the voltage limit, set from outside to test
         self.hot_cell = False  # report the first probe above the temperature limit, set from outside to test
         self._state_since = 0.0
@@ -102,7 +104,9 @@ class SimBms:
         elif self.state is TsacState.WAIT_OK:
             if self._ts_keep_requested:
                 self._enter(TsacState.AIRN_CHECK, now)
-            elif elapsed > 1.0: # Real watchdog of TSAC, for simulation we just go back to IDLE, skipping DISCHARGE_TS
+            elif (
+                elapsed > 1.0
+            ):  # Real watchdog of TSAC, for simulation we just go back to IDLE, skipping DISCHARGE_TS
                 self._enter(TsacState.IDLE, now)
         elif self.state is TsacState.AIRN_CHECK and elapsed > AIRN_CHECK_TIME:
             self._enter(TsacState.PRECHARGE, now)

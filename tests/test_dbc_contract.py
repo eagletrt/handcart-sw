@@ -43,7 +43,16 @@ CHARGER_REQUIRED: dict[str, set[str]] = {
     "HYC_Warning": set(),
 }
 
-TSAC_STATES = {"IDLE", "FATAL", "BALANCING_READ", "BALANCING_DISCHARGE", "AIRN_CHECK", "PRECHARGE_CHECK", "AIRP_CHECK", "TS_ON"}
+TSAC_STATES = {
+    "IDLE",
+    "FATAL",
+    "BALANCING_READ",
+    "BALANCING_DISCHARGE",
+    "AIRN_CHECK",
+    "PRECHARGE_CHECK",
+    "AIRP_CHECK",
+    "TS_ON",
+}
 
 
 def _missing(db, required: dict[str, set[str]]) -> list[str]:
@@ -67,7 +76,9 @@ def test_charger_has_what_the_handcart_uses(charger_db):
 
 
 def test_tsac_status_states(primary):
-    signal = next(s for s in primary.get_message_by_name("TsacStatus").signals if s.name == "mainboard_status")
+    signal = next(
+        s for s in primary.get_message_by_name("TsacStatus").signals if s.name == "mainboard_status"
+    )
     assert {str(v) for v in signal.choices.values()} >= TSAC_STATES
 
 

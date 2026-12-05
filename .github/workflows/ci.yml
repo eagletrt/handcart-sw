@@ -1,0 +1,46 @@
+name: Handcart CI
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+    branches:
+      - master
+      - dev
+
+jobs:
+  build:
+    runs-on:
+      group: ci-runners
+      labels: Linux
+    continue-on-error: true
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up dbus-python
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --locked
+
+      - name: Run Test
+        run: uv run python handcart.py test
+
+      - name: Check lint
+        run: uv run python handcart.py lint
+
+      - name: Check typecheck
+        run: uv run python handcart.py typecheck
+
+      - name: Check formatting
+        run: uv run python handcart.py format --check

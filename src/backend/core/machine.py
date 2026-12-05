@@ -6,8 +6,8 @@ from collections.abc import Callable
 
 from shared.config import Config
 from shared.models import Command, Fault, State
-from .checks import BMS_BALANCING_STATES
 
+from .checks import BMS_BALANCING_STATES
 from .events import detect_events, detect_fault, status_message
 from .model import Event, Inputs, Outputs, Transition, Trigger
 from .rules import (

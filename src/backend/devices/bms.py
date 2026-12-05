@@ -109,7 +109,7 @@ class Bms:
         """Ask the BMS to close the AIRs (precharge, then TS on) or to open them."""
         if not on:
             status = "OFF"
-        elif keep:        
+        elif keep:
             status = "KEEP"
         else:
             status = "ON"

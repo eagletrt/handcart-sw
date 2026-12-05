@@ -4,8 +4,8 @@ from shared.config import Config
 from shared.models import ChargerState, Fault, State, TsacState
 
 from .checks import (
-    BMS_PRECHARGE_STATES,
     BMS_BALANCING_STATES,
+    BMS_PRECHARGE_STATES,
     bms_fault,
     charge_complete,
     charging_message,

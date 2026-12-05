@@ -11,7 +11,7 @@ BMS_HV_STATES = {
     TsacState.PRECHARGE,
     TsacState.AIRP_CHECK,
     TsacState.TS_ON,
-    TsacState.DISCHARGE_TS
+    TsacState.DISCHARGE_TS,
 }
 # BMS states on the way to TS_ON: the BMS has its own precharge timeout, so we keep waiting
 BMS_PRECHARGE_STATES = {TsacState.AIRN_CHECK, TsacState.PRECHARGE, TsacState.AIRP_CHECK, TsacState.WAIT_OK}

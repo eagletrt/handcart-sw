@@ -59,7 +59,13 @@ def test_pack_readings(bms, bms_frame):
     # the DBC resolution is 0.5 V for pack voltages and 5 mV for cells
     bms.on_frame(
         bms_frame(
-            "TsacMainboardVoltageInfo", ts=545.0, total=546.5, cell_sum=546.0, average=3.79, min=3.75, max=3.82
+            "TsacMainboardVoltageInfo",
+            ts=545.0,
+            total=546.5,
+            cell_sum=546.0,
+            average=3.79,
+            min=3.75,
+            max=3.82,
         )
     )
     bms.on_frame(bms_frame("TsacMainboardCurrentInfo", current=8.0, power=4.4))
