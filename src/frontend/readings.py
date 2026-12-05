@@ -28,8 +28,8 @@ def cell_overvoltage(bms: BmsSnapshot, max_cell_voltage: float) -> bool:
     """True if a cell is above its limit: read from the cells, or reported by the BMS."""
     if overvoltage_cells(bms, max_cell_voltage):
         return True
-    # "overvoltage" from the mainboard, "cellboard1CellOvervoltage" ... from the cellboards
-    return any(error == "overvoltage" or error.endswith("CellOvervoltage") for error in bms.errors)
+    # "fault_cell_overvoltage" from the mainboard, "cellboard1_cell_overvoltage" ... from the cellboards
+    return any(error.endswith("cell_overvoltage") for error in bms.errors)
 
 
 def error_kind(fault: Fault | None, bms: BmsSnapshot, pack: Accumulator) -> str:

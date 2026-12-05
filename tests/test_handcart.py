@@ -257,15 +257,15 @@ def test_a_lost_ts_off_is_sent_again_while_the_airs_stay_closed(cfg, primary):
     bus = RecordingBus()
     handcart = Handcart(cfg, FakeHal(), bus, bus, clock=lambda: now)
     status = primary.get_message_by_name("TsacStatus")
-    boards = {f"cellboard{i}Status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)}
-    ts_on = status.encode({"mainboardStatus": "TS_ON", **boards})
+    boards = {f"cellboard{i}_status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)}
+    ts_on = status.encode({"mainboard_status": "TS_ON", **boards})
     bms_set = primary.get_message_by_name("BmsSet")
     for _ in range(700):  # 3.5 s: the BMS keeps the TS on, the handcart (in CHECK) wants it off
         now += TICK
         bus.incoming.append(can.Message(arbitration_id=status.frame_id, data=ts_on, is_extended_id=False))
         handcart.tick()
     ts_off = [
-        m for m in bus.sent if m.arbitration_id == bms_set.frame_id and bms_set.decode(m.data)["status"] == 0
+        m for m in bus.sent if m.arbitration_id == bms_set.frame_id and bms_set.decode(m.data)["status"] == "OFF"
     ]
     assert len(ts_off) >= 5 + 3  # the first burst, then once a second
 

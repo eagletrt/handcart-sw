@@ -380,7 +380,7 @@ def test_balancing_ends_when_the_bms_is_done(bench):
     assert out.state is State.BALANCING and out.balancing and not out.ts_on
     assert out.refusal is None
 
-    bench.bms = replace(bench.bms, state=TsacState.BALANCING)
+    bench.bms = replace(bench.bms, state=TsacState.BALANCING_READ)
     assert bench.step().state is State.BALANCING
     bench.bms = replace(bench.bms, state=TsacState.IDLE)
     assert bench.step().state is State.IDLE
@@ -396,7 +396,7 @@ def test_balancing_without_the_bms_is_refused(bench):
 def test_balancing_works_without_the_charger(bench):
     bench.charger = replace(CHARGER, connected=False)
     assert bench.step(Command.BALANCE).state is State.BALANCING
-    bench.bms = replace(bench.bms, state=TsacState.BALANCING)
+    bench.bms = replace(bench.bms, state=TsacState.BALANCING_READ)
     assert bench.step().state is State.BALANCING
 
 

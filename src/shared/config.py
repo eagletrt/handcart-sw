@@ -125,6 +125,7 @@ class Timing(_Section):
     precharge_timeout: float = Field(gt=0)
     charger_stop_delay: float = Field(gt=0)
     bms_repeat_period: float = Field(gt=0)
+    bms_keepalive_period: float = Field(gt=0)
     charger_ctrl_period: float = Field(gt=0)
     charger_alive_period: float = Field(gt=0)
     charger_target_period: float = Field(gt=0)

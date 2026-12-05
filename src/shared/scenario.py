@@ -17,7 +17,7 @@ class Scenario(BaseModel):
     shutdown_open_at: str | None = None  # a point of the loop, as in backend.hal.feedback.LOOP_CHANNELS
     bms_unplugged: bool = False  # the BMS sends nothing
     charger_unplugged: bool = False  # the charger sends nothing
-    bms_fault: bool = False  # the BMS reports overvoltage in TsacMainboardError
+    bms_fault: bool = False  # the BMS reports fault_cell_overvoltage in TsacMainboardStatusFlags
     charger_error: bool = False  # the charger reports the ERROR state
     high_cell: bool = False  # one cell above the 4.20 V limit
     hot_cell: bool = False  # one temperature probe above the limit

@@ -47,6 +47,7 @@ bms_repeat_period = 1.0           # s: balancing kept alive (the BMS gives up af
 charger_ctrl_period = 0.01        # s, HYC_Ctrl
 charger_alive_period = 0.1        # s, HYC_Alive
 charger_target_period = 0.5       # s, HYC_Target
+bms_keepalive_period = 0.1        # s : TS ON kept alive
 
 [shutdown]  # feedback voltages along the shutdown loop. Provisional: confirm with the electronics team.
 closed_above = 10.0   # V, a point above this is closed

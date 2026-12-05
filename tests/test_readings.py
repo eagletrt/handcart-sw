@@ -40,10 +40,10 @@ def test_overvoltage_cells_by_index():
 
 def test_cell_overvoltage_read_or_reported_by_the_bms():
     assert cell_overvoltage(replace(NO_BMS, cells=(4.1, 4.25)), MAX_CELL)
-    assert cell_overvoltage(replace(NO_BMS, errors=frozenset({"cellboard3CellOvervoltage"})), MAX_CELL)
-    assert cell_overvoltage(replace(NO_BMS, errors=frozenset({"overvoltage"})), MAX_CELL)
+    assert cell_overvoltage(replace(NO_BMS, errors=frozenset({"cellboard3_cell_overvoltage"})), MAX_CELL)
+    assert cell_overvoltage(replace(NO_BMS, errors=frozenset({"fault_cell_overvoltage"})), MAX_CELL)
     assert not cell_overvoltage(
-        replace(NO_BMS, errors=frozenset({"cellboard3CellOvertemperature"})), MAX_CELL
+        replace(NO_BMS, errors=frozenset({"cellboard3_cell_overtemperature"})), MAX_CELL
     )
 
 

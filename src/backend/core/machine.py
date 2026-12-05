@@ -5,7 +5,8 @@ from collections import deque
 from collections.abc import Callable
 
 from shared.config import Config
-from shared.models import Command, Fault, State, TsacState
+from shared.models import Command, Fault, State
+from .checks import BMS_BALANCING_STATES
 
 from .events import detect_events, detect_fault, status_message
 from .model import Event, Inputs, Outputs, Transition, Trigger
@@ -48,7 +49,7 @@ class ChargeFsm:
             self._refusal = f"{command} is not possible in {self.state}"
             command = None
 
-        if self.state is State.BALANCING and inputs.bms.state is TsacState.BALANCING:
+        if self.state is State.BALANCING and inputs.bms.state in BMS_BALANCING_STATES:
             self._balancing_seen = True
 
         fault = None if self.state is State.ERROR else detect_fault(self._cfg, self.state, inputs)

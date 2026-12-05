@@ -41,9 +41,7 @@ class Bms:
         self._temps: list[float | None] = [None] * pack.temps
         self._balancing = [False] * pack.cells
         self._mainboard_errors: frozenset[str] = frozenset()
-        self._cellboard_errors: dict[
-            str, frozenset[str]
-        ] = {}  # per error message; each covers two cellboards
+        self._cellboard_errors: dict[int, frozenset[str]] = {}  # per cellboard
 
         # which method reads which frame
         self._handlers: dict[int, Callable[[Signals], None]] = {}
@@ -52,13 +50,12 @@ class Bms:
         self._read("TsacMainboardCurrentInfo", self._on_current)
         self._read("TsacMainboardTemperatureInfo", self._on_temperatures)
         self._read("TsacMainboardFeedback", self._on_feedback)
-        self._read("TsacMainboardError", self._on_mainboard_errors)
-        for name in ("TsacCellboardErrorA", "TsacCellboardErrorB", "TsacCellboardErrorC"):
-            self._read(name, partial(self._on_cellboard_errors, name))
+        self._read("TsacMainboardStatusFlags", self._on_mainboard_errors)
         for board in range(pack.cellboards):
             self._read(f"TsacCellboard{board + 1}Voltage", partial(self._on_cell_voltages, board))
             self._read(f"TsacCellboard{board + 1}Temperature", partial(self._on_cell_temperatures, board))
             self._read(f"TsacCellboard{board + 1}Balancing", partial(self._on_cell_balancing, board))
+            self._read(f"TsacCellboard{board + 1}Error", partial(self._on_cellboard_errors, board))
 
     def on_frame(self, frame: Frame) -> bool:
         """Update from a frame. False if the frame is not from the BMS; raises if it is malformed."""
@@ -108,9 +105,15 @@ class Bms:
 
     # commands
 
-    def ts_command(self, on: bool) -> Frame:
+    def ts_command(self, on: bool, keep: bool = False) -> Frame:
         """Ask the BMS to close the AIRs (precharge, then TS on) or to open them."""
-        return encode(self._db, "BmsSet", status=int(on))
+        if not on:
+            status = "OFF"
+        elif keep:        
+            status = "KEEP"
+        else:
+            status = "ON"
+        return encode(self._db, "BmsSet", status=status)
 
     def balancing_command(self, start: bool, threshold: float) -> Frame:
         """Start or stop passive balancing: cells above the lowest + threshold (V) are bled."""
@@ -122,13 +125,13 @@ class Bms:
         self._handlers[self._db.get_message_by_name(message).frame_id] = handler
 
     def _on_status(self, s: Signals) -> None:
-        name = str(s["mainboardStatus"])
-        if name not in TsacState.__members__:
+        name = str(s["mainboard_status"])
+        try:
+            self._state = TsacState(name)
+        except ValueError:
             # a state this code does not know yet (newer firmware or libcan): unknown, never a crash
             log.warning("unknown BMS state %s", name)
             self._state = None
-            return
-        self._state = TsacState(name)
 
     def _on_voltages(self, s: Signals) -> None:
         self._ts_voltage = s["ts"]
@@ -144,13 +147,14 @@ class Bms:
         self._temp_average = s["average"]
 
     def _on_feedback(self, s: Signals) -> None:
-        self._ts_below_60v = bool(as_float(s["tsLessThan60V"]))
+        self._ts_below_60v = bool(as_float(s["ts_less_than_60v"]))
 
     def _on_mainboard_errors(self, s: Signals) -> None:
-        self._mainboard_errors = _active(s)
+        # TsacMainboardStatusFlags also carries request_* and condition_* bits: only fault_* are errors
+        self._mainboard_errors = frozenset(name for name in _active(s) if name.startswith("fault_"))
 
-    def _on_cellboard_errors(self, message: str, s: Signals) -> None:
-        self._cellboard_errors[message] = _active(s)
+    def _on_cellboard_errors(self, board: int, s: Signals) -> None:
+        self._cellboard_errors[board] = frozenset(f"cellboard{board + 1}_{name}" for name in _active(s))
 
     # Cell frames are multiplexed: each one carries a group of the board's cells, named cell1, cell2, ...
     # Only the cells in the frame are updated.

@@ -40,6 +40,9 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 asyncio_mode = "auto"
 addopts = "-ra -q"
+filterwarnings = [
+    "ignore::Warning:^(?!(backend|frontend|shared|sim)(\\.|$)|test_|conftest$).*$",
+]
 
 [tool.ruff]
 line-length = 110

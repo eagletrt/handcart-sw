@@ -59,7 +59,7 @@ def test_balancing_ends_by_itself(primary, cfg, clock):
     start = bms.balancing_command(True, cfg.accumulator.balancing_threshold)
 
     now = run(sim_bms, 0.1, handcart=[start])
-    assert sim_bms.state is TsacState.BALANCING
+    assert sim_bms.state is TsacState.BALANCING_READ
     run(sim_bms, 60, start=now)
     assert sim_bms.state is TsacState.IDLE
     cells = sim_bms.cell_voltages
@@ -67,7 +67,7 @@ def test_balancing_ends_by_itself(primary, cfg, clock):
 
 
 def test_a_fault_puts_the_bms_in_error(sim_bms):
-    sim_bms.faults = {"overvoltage"}
+    sim_bms.faults = {"fault_cell_overvoltage"}
     run(sim_bms, 0.1)
     assert sim_bms.state is TsacState.ERROR
 

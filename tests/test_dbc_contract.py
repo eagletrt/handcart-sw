@@ -14,18 +14,16 @@ CELLBOARDS = config.load().accumulator.cellboards
 PRIMARY_REQUIRED: dict[str, set[str]] = {
     # commands the handcart sends to the accumulator
     "BmsSet": {"status"},
-    "EcuFsm": {"vehicleStatus", "krakenStatus"},
+    "EcuFsm": {"as_status", "kraken_status"},
     "RaspberryTsacBalancingSet": {"start", "threshold"},
     # accumulator telemetry
-    "TsacStatus": {"mainboardStatus"},
-    "TsacMainboardVoltageInfo": {"ts", "total", "cellSum", "average", "min", "max"},
+    "TsacStatus": {"mainboard_status"},
+    "TsacMainboardVoltageInfo": {"ts", "total", "cell_sum", "average", "min", "max"},
     "TsacMainboardCurrentInfo": {"current", "power"},
     "TsacMainboardTemperatureInfo": {"min", "max", "average"},
-    "TsacMainboardError": set(),
-    "TsacMainboardFeedback": {"tsLessThan60V"},
-    "TsacCellboardErrorA": set(),
-    "TsacCellboardErrorB": set(),
-    "TsacCellboardErrorC": set(),
+    "TsacMainboardStatusFlags": set(),
+    "TsacMainboardFeedback": {"ts_less_than_60v"},
+    **{f"TsacCellboard{i}Error": set() for i in range(1, CELLBOARDS + 1)},
     **{f"TsacCellboard{i}Voltage": {"group"} for i in range(1, CELLBOARDS + 1)},
     **{f"TsacCellboard{i}Temperature": {"group"} for i in range(1, CELLBOARDS + 1)},
     **{f"TsacCellboard{i}Balancing": set() for i in range(1, CELLBOARDS + 1)},
@@ -45,8 +43,7 @@ CHARGER_REQUIRED: dict[str, set[str]] = {
     "HYC_Warning": set(),
 }
 
-# The BMS states the charge sequence waits for.
-TSAC_STATES = {"IDLE", "ERROR", "BALANCING", "AIRN_CHECK", "PRECHARGE", "AIRP_CHECK", "TS_ON"}
+TSAC_STATES = {"IDLE", "FATAL", "BALANCING_READ", "BALANCING_DISCHARGE", "AIRN_CHECK", "PRECHARGE_CHECK", "AIRP_CHECK", "TS_ON"}
 
 
 def _missing(db, required: dict[str, set[str]]) -> list[str]:
@@ -70,7 +67,7 @@ def test_charger_has_what_the_handcart_uses(charger_db):
 
 
 def test_tsac_status_states(primary):
-    signal = next(s for s in primary.get_message_by_name("TsacStatus").signals if s.name == "mainboardStatus")
+    signal = next(s for s in primary.get_message_by_name("TsacStatus").signals if s.name == "mainboard_status")
     assert {str(v) for v in signal.choices.values()} >= TSAC_STATES
 
 

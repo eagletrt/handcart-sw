@@ -36,7 +36,7 @@ def main() -> None:
             if now >= next_scenario_read:  # what the debug page asks (shared/scenario.py)
                 next_scenario_read = now + SCENARIO_PERIOD
                 test = scenario.read()
-                bms.faults = {"overvoltage"} if test.bms_fault else set()
+                bms.faults = {"fault_cell_overvoltage"} if test.bms_fault else set()
                 bms.high_cell, bms.hot_cell = test.high_cell, test.hot_cell
                 charger.forced_error = test.charger_error
 

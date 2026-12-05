@@ -9,17 +9,20 @@ from pydantic import BaseModel, Field
 
 
 class TsacState(StrEnum):
-    """Mainboard states, named as in the libcan DBC (TsacStatus.mainboardStatus)."""
+    """Mainboard states, named as in the libcan DBC (TsacStatus.mainboard_status)."""
 
     INIT = "INIT"
     IDLE = "IDLE"
-    ERROR = "ERROR"
+    ERROR = "FATAL"
     FLASH = "FLASH"
-    BALANCING = "BALANCING"
+    BALANCING_READ = "BALANCING_READ"
+    BALANCING_DISCHARGE = "BALANCING_DISCHARGE"
     AIRN_CHECK = "AIRN_CHECK"
-    PRECHARGE = "PRECHARGE"
+    PRECHARGE = "PRECHARGE_CHECK"
     AIRP_CHECK = "AIRP_CHECK"
     TS_ON = "TS_ON"
+    WAIT_OK = "WAIT_OK"
+    DISCHARGE_TS = "DISCHARGE_TS"
 
 
 @dataclass(frozen=True)
@@ -40,7 +43,7 @@ class BmsSnapshot:
     cells: tuple[float | None, ...]  # V, cellboard by cellboard
     temps: tuple[float | None, ...]  # °C, cellboard by cellboard
     balancing: tuple[bool, ...]  # True for the cells being bled
-    errors: frozenset[str]  # active error flags, e.g. "overvoltage", "cellboard4CellOvervoltage"
+    errors: frozenset[str]  # active error flags, e.g. "fault_cell_overvoltage", "cellboard4_cell_overvoltage"
 
     @property
     def cell_delta(self) -> float | None:

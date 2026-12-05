@@ -33,8 +33,8 @@ def test_status_and_presence_timeout(bms, bms_frame, clock, cfg):
     assert bms.on_frame(
         bms_frame(
             "TsacStatus",
-            mainboardStatus="TS_ON",
-            **{f"cellboard{i}Status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)},
+            mainboard_status="TS_ON",
+            **{f"cellboard{i}_status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)},
         )
     )
     assert bms.snapshot().state is TsacState.TS_ON
@@ -45,13 +45,13 @@ def test_status_and_presence_timeout(bms, bms_frame, clock, cfg):
 
 
 def test_back_after_being_away_its_old_state_is_forgotten(bms, bms_frame, clock, cfg):
-    cellboards = {f"cellboard{i}Status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)}
-    bms.on_frame(bms_frame("TsacStatus", mainboardStatus="PRECHARGE", **cellboards))
+    cellboards = {f"cellboard{i}_status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)}
+    bms.on_frame(bms_frame("TsacStatus", mainboard_status="PRECHARGE_CHECK", **cellboards))
     clock.now += cfg.timing.bms_presence_timeout + 0.01
     assert bms.snapshot().state is TsacState.PRECHARGE  # away: still the last one it said
     bms.on_frame(bms_frame("TsacMainboardCurrentInfo", current=0.0, power=0.0))  # back, not its status yet
     assert bms.connected and bms.snapshot().state is None
-    bms.on_frame(bms_frame("TsacStatus", mainboardStatus="IDLE", **cellboards))
+    bms.on_frame(bms_frame("TsacStatus", mainboard_status="IDLE", **cellboards))
     assert bms.snapshot().state is TsacState.IDLE
 
 
@@ -59,7 +59,7 @@ def test_pack_readings(bms, bms_frame):
     # the DBC resolution is 0.5 V for pack voltages and 5 mV for cells
     bms.on_frame(
         bms_frame(
-            "TsacMainboardVoltageInfo", ts=545.0, total=546.5, cellSum=546.0, average=3.79, min=3.75, max=3.82
+            "TsacMainboardVoltageInfo", ts=545.0, total=546.5, cell_sum=546.0, average=3.79, min=3.75, max=3.82
         )
     )
     bms.on_frame(bms_frame("TsacMainboardCurrentInfo", current=8.0, power=4.4))
@@ -71,7 +71,7 @@ def test_pack_readings(bms, bms_frame):
 def test_cell_stats_come_from_the_cells_not_the_mainboard(bms, bms_frame):
     bms.on_frame(
         bms_frame(
-            "TsacMainboardVoltageInfo", ts=545.0, total=546.5, cellSum=546.0, average=4.5, min=4.5, max=4.5
+            "TsacMainboardVoltageInfo", ts=545.0, total=546.5, cell_sum=546.0, average=4.5, min=4.5, max=4.5
         )
     )
     cells = {"cell1": 3.75, "cell2": 3.80, "cell3": 3.85, "cell4": 3.80, "cell5": 3.80, "cell6": 3.80}
@@ -107,26 +107,26 @@ def test_balancing_cells(bms, bms_frame, primary):
 
 
 def test_errors_appear_and_clear(bms, bms_frame, primary):
-    flags = _all_flags(primary, "TsacMainboardError", 0)
-    bms.on_frame(bms_frame("TsacMainboardError", **(flags | {"overvoltage": 1})))
-    assert bms.snapshot().errors == {"overvoltage"}
+    flags = _all_flags(primary, "TsacMainboardStatusFlags", 0)
+    bms.on_frame(bms_frame("TsacMainboardStatusFlags", **(flags | {"fault_cell_overvoltage": 1})))
+    assert bms.snapshot().errors == {"fault_cell_overvoltage"}
 
-    bms.on_frame(bms_frame("TsacMainboardError", **flags))
+    bms.on_frame(bms_frame("TsacMainboardStatusFlags", **flags))
     assert bms.snapshot().errors == set()
 
 
 def test_cellboard_errors_keep_their_board_in_the_name(bms, bms_frame, primary):
-    flags = _all_flags(primary, "TsacCellboardErrorB", 0) | {"cellboard4CellOvervoltage": 1}
-    bms.on_frame(bms_frame("TsacCellboardErrorB", **flags))
-    assert bms.snapshot().errors == {"cellboard4CellOvervoltage"}
+    flags = _all_flags(primary, "TsacCellboard4Error", 0) | {"cell_overvoltage": 1}
+    bms.on_frame(bms_frame("TsacCellboard4Error", **flags))
+    assert bms.snapshot().errors == {"cellboard4_cell_overvoltage"}
 
 
 def test_commands(bms, primary, cfg):
     def decoded(frame: Frame) -> dict:
         return primary.decode_message(frame.id, frame.data)
 
-    assert decoded(bms.ts_command(True))["status"] == 1
-    assert decoded(bms.ts_command(False))["status"] == 0
+    assert decoded(bms.ts_command(True))["status"] == "ON"
+    assert decoded(bms.ts_command(False))["status"] == "OFF"
 
     balancing = decoded(bms.balancing_command(True, threshold=0.020))
     assert balancing["start"] == 1

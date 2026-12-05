@@ -5,7 +5,7 @@ import random
 
 from cantools.database.can import Database, Message
 
-from backend.canbus import Frame, decode, encode
+from backend.canbus import Frame, as_float, decode, encode
 from backend.canbus.periodic import Periodic
 from shared.config import Accumulator
 from shared.models import TsacState
@@ -37,7 +37,7 @@ class SimBms:
         self.state = TsacState.IDLE
         self.ts_voltage = 0.0
         self.current = 0.0
-        self.faults: set[str] = set()  # TsacMainboardError flags to report, set from outside to test
+        self.faults: set[str] = set()  # TsacMainboardStatusFlags fault_* flags to report, set from outside to test
         self.high_cell = False  # report the first cell above the voltage limit, set from outside to test
         self.hot_cell = False  # report the first probe above the temperature limit, set from outside to test
         self._state_since = 0.0
@@ -65,9 +65,11 @@ class SimBms:
         except KeyError:
             return False
         if name == "BmsSet":
-            self._ts_requested = bool(decode(self._db, frame)["status"])
+            status = as_float(decode(self._db, frame)["status"])
+            self._ts_requested = status != 0  # ON or KEEP
+            self._ts_keep_requested = status == 2  # KEEP
         elif name == "RaspberryTsacBalancingSet":
-            self._balancing_requested = bool(decode(self._db, frame)["start"])
+            self._balancing_requested = bool(as_float(decode(self._db, frame)["start"]))
         else:
             return False
         return True
@@ -97,6 +99,11 @@ class SimBms:
             self._enter(TsacState.IDLE, now)
         elif self.state is TsacState.IDLE and self._ts_requested:
             self._enter(TsacState.AIRN_CHECK, now)
+        elif self.state is TsacState.WAIT_OK:
+            if self._ts_keep_requested:
+                self._enter(TsacState.AIRN_CHECK, now)
+            elif elapsed > 1.0: # Real watchdog of TSAC, for simulation we just go back to IDLE, skipping DISCHARGE_TS
+                self._enter(TsacState.IDLE, now)
         elif self.state is TsacState.AIRN_CHECK and elapsed > AIRN_CHECK_TIME:
             self._enter(TsacState.PRECHARGE, now)
         elif self.state is TsacState.PRECHARGE:
@@ -108,8 +115,8 @@ class SimBms:
 
     def _update_balancing(self, now: float, dt: float) -> None:
         if self.state is TsacState.IDLE and self._balancing_requested:
-            self._enter(TsacState.BALANCING, now)
-        if self.state is not TsacState.BALANCING:
+            self._enter(TsacState.BALANCING_READ, now)
+        if self.state is not TsacState.BALANCING_READ:
             self._balancing = [False] * self._pack.cells
             return
         lowest = min(self.cell_voltages)
@@ -135,8 +142,8 @@ class SimBms:
         pack = self._pack
         frames = []
         if due("status", 0.1, now):
-            boards = {f"cellboard{b + 1}Status": "IDLE" for b in range(pack.cellboards)}
-            frames.append(encode(self._db, "TsacStatus", mainboardStatus=self.state.value, **boards))
+            boards = {f"cellboard{b + 1}_status": "IDLE" for b in range(pack.cellboards)}
+            frames.append(encode(self._db, "TsacStatus", mainboard_status=self.state.value, **boards))
         if due("pack", 0.1, now):
             frames.append(self._pack_voltages())
             power = self.pack_voltage * self.current / 1000
@@ -144,10 +151,10 @@ class SimBms:
         if due("temperatures", 0.5, now):
             frames.append(self._pack_temperatures())
         if due("flags", 0.5, now):
-            frames.append(self._flags("TsacMainboardFeedback", tsLessThan60V=int(self.ts_voltage < 60)))
-            frames.append(self._flags("TsacMainboardError", **{fault: 1 for fault in self.faults}))
-            for name in ("TsacCellboardErrorA", "TsacCellboardErrorB", "TsacCellboardErrorC"):
-                frames.append(self._flags(name))
+            frames.append(self._flags("TsacMainboardFeedback", ts_less_than_60v=int(self.ts_voltage < 60)))
+            frames.append(self._flags("TsacMainboardStatusFlags", **{fault: 1 for fault in self.faults}))
+            for board in range(pack.cellboards):
+                frames.append(self._flags(f"TsacCellboard{board + 1}Error"))
         if due("cell voltages", 0.2, now):
             frames += self._cell_frames("Voltage", self._reported_cells(), pack.cells_per_cellboard)
         if due("cell temperatures", 1.0, now):
@@ -175,7 +182,7 @@ class SimBms:
             "TsacMainboardVoltageInfo",
             ts=self.ts_voltage,
             total=self.pack_voltage,
-            cellSum=sum(cells),
+            cell_sum=sum(cells),
             average=sum(cells) / len(cells),
             min=min(cells),
             max=max(cells),
@@ -190,7 +197,7 @@ class SimBms:
             max=max(t),
             average=sum(t) / len(t),
             precharge=25.0,
-            linearRegulator=30.0,
+            linear_regulator=30.0,
         )
 
     def _flags(self, message: str, **set_flags: int) -> Frame:

@@ -5,6 +5,7 @@ from shared.models import ChargerState, Fault, State, TsacState
 
 from .checks import (
     BMS_PRECHARGE_STATES,
+    BMS_BALANCING_STATES,
     bms_fault,
     charge_complete,
     charging_message,
@@ -80,7 +81,7 @@ def detect_events(
             where = bms.state or "an unknown state"
             events.append((Event.TS_NOT_REACHED, f"The BMS did not reach TS_ON: it is in {where}"))
 
-    if state is State.BALANCING and bms.state is not TsacState.BALANCING:
+    if state is State.BALANCING and bms.state not in BMS_BALANCING_STATES:
         if balancing_seen:
             events.append((Event.BALANCING_DONE, "Balancing complete"))
         elif elapsed > timing.bms_response_timeout:

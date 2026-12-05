@@ -17,7 +17,7 @@ from backend.canbus import load_dbc
 from backend.canbus.bus import receive, send
 from backend.canbus.periodic import Periodic
 from backend.core import ChargeFsm, Event, Inputs, Outputs, Transition
-from backend.core.checks import BMS_HV_STATES, setpoint_problem
+from backend.core.checks import BMS_HV_STATES, BMS_BALANCING_STATES, setpoint_problem
 from backend.devices.bms import Bms
 from backend.devices.charger import LittleSic
 from backend.hal import Hal
@@ -309,14 +309,23 @@ class Handcart:
                 # a frame we cannot read is dropped: it must never stop the control loop
                 log.warning("unreadable frame %#x (%s): %s", frame.id, error, frame.data.hex())
 
+    def _ts_keep(self) -> bool:
+        """True once the BMS is already past IDLE: send KEEP instead of ON to clear WAIT_OK."""
+        return self.bms.state is not None and self.bms.state is not TsacState.IDLE
+
     def _send(self, now: float, out: Outputs) -> None:
         due, timing = self._periodic.due, self._cfg.timing
-        # The BMS requests go out only when they change, a few times over: this is what the charge script
-        # that worked on the TSAC did. Sending them all the time broke the precharge.
+
+        # the BMS stops the TS if it gets no request for a while, so repeat the request while on
         if out.ts_on != self._ts_on_sent:
             for _ in range(BMS_REQUEST_REPEATS):
-                send(self._bms_bus, self.bms.ts_command(out.ts_on))
+                send(self._bms_bus, self.bms.ts_command(out.ts_on, keep=self._ts_keep()))
             self._ts_on_sent = out.ts_on
+        elif out.ts_on and due("ts on keepalive", timing.bms_keepalive_period, now):
+            send(self._bms_bus, self.bms.ts_command(True, keep=self._ts_keep()))
+
+
+        # the BMS stops balancing if it gets no request for a while, so repeat the request while balancing
         if out.balancing != self._balancing_sent:
             for _ in range(BMS_REQUEST_REPEATS):
                 send(
@@ -329,7 +338,7 @@ class Handcart:
             send(self._bms_bus, self.bms.balancing_command(True, self.settings.balancing_threshold))
         elif (
             not out.balancing
-            and self.bms.state is TsacState.BALANCING
+            and self.bms.state in BMS_BALANCING_STATES
             and due("balancing off again", timing.bms_repeat_period, now)
         ):
             # stopped here but still balancing there: the stop frames were lost, send it again
