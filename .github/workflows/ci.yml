@@ -18,8 +18,9 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          submodules: recursive
+
+      - name: Fetch submodules
+        run: git submodule update --init --recursive
 
       - name: Set up dbus-python
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
