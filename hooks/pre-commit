@@ -31,20 +31,20 @@ def run(cmd: list[str]) -> int:
 
 def main() -> int:
     files = staged_py_files()
+    if not files:
+        return 0  # nothing Python staged (e.g. just a workflow file): nothing to check
 
-    if files:
-        # auto-fix what can be fixed, then re-stage exactly those files (not the rest of the working tree)
-        run([*UV_RUN, "ruff", "check", "--fix", *files])
-        run([*UV_RUN, "ruff", "format", *files])
-        subprocess.run(["git", "add", *files], cwd=ROOT, check=True)
+    # auto-fix what can be fixed, then re-stage exactly those files (not the rest of the working tree)
+    run([*UV_RUN, "ruff", "check", "--fix", *files])
+    run([*UV_RUN, "ruff", "format", *files])
+    subprocess.run(["git", "add", *files], cwd=ROOT, check=True)
 
-    checks: list[tuple[str, list[str]]] = []
-    if files:
-        checks.append(("lint", [*UV_RUN, "ruff", "check", *files]))
-        checks.append(("format", [*UV_RUN, "ruff", "format", "--check", *files]))
-    checks.append(("typecheck", [*UV_RUN, "mypy"]))
-    checks.append(("test", [*UV_RUN, "pytest"]))
-
+    checks = [
+        ("lint", [*UV_RUN, "ruff", "check", *files]),
+        ("format", [*UV_RUN, "ruff", "format", "--check", *files]),
+        ("typecheck", [*UV_RUN, "mypy"]),
+        ("test", [*UV_RUN, "pytest"]),
+    ]
     failed = [name for name, cmd in checks if run(cmd) != 0]
     if failed:
         print(f"\npre-commit: blocked, still failing: {', '.join(failed)}", file=sys.stderr)
