@@ -14,13 +14,26 @@ jobs:
     runs-on:
       group: ci-runners
       labels: Linux
-    continue-on-error: true
 
     steps:
+      - name: Generate GitHub App Token
+        id: generate-app-token
+        uses: actions/create-github-app-token@v1
+        with:
+          app-id: ${{ secrets.PLATFORMIO_APP_ID }}
+          private-key: ${{ secrets.PLATFORMIO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Configure Git for Organization Cloning
+        run: |
+          git config --global --get-regexp 'url\..*\.insteadof' | cut -d' ' -f1 | xargs -I {} git config --global --unset-all {} || true
+          git config --global url."https://x-access-token:${{ steps.generate-app-token.outputs.token }}@github.com/".insteadOf "https://github.com/"
+          git config --global url."https://x-access-token:${{ steps.generate-app-token.outputs.token }}@github.com/".insteadOf "git@github.com:"
+
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive
-          ssh-key: ${{ secrets.ACTION_SSH_KEY }}
 
       - name: Set up dbus-python
         run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
