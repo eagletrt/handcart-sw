@@ -347,12 +347,12 @@ class Page:
         self._refresh()
 
     def _hush(self) -> None:
-        """The operator is there: stop the tune of a job done (charge, balancing).
+        """The operator is there: stop the tune of a job done (charge, balancing), or the error alarm.
 
         Only while one may be playing: a touch is not worth a request to the backend otherwise.
         """
         status = self._backend.status
-        if status is not None and (status.state is State.CHARGE_DONE or status.balancing_done):
+        if status is not None and (status.state in (State.CHARGE_DONE, State.ERROR) or status.balancing_done):
             background_tasks.create(self._backend.hush())
 
     def _select(self, key: str) -> None:

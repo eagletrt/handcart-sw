@@ -11,7 +11,8 @@ from backend.core.model import Trigger
 from shared.config import Accumulator
 from shared.models import Sound, State
 
-ALARM_REPEAT = 30.0  # s: while in ERROR, the alarm sounds again this often, for who was not there
+ALARM_REPEAT = 30.0  # s: while in ERROR, the alarm sounds again this often, for who was not there,
+# until the operator silences it (a touch, a control): then until the next error
 WARM_HYSTERESIS = 1.0  # °C: a warm cell must cool this much below the limit before it can warn again
 
 # By what moved the machine, before looking at where it went
@@ -38,6 +39,7 @@ class Announcer:
         self._not_delivering = False
         self._warm = False
         self._alarm_at = 0.0  # when the error alarm last sounded
+        self._alarm_silenced = False  # by the operator, for the error of now
 
     def sounds(
         self, now: float, inputs: Inputs, state: State, transition: Transition | None, message: str
@@ -50,7 +52,8 @@ class Announcer:
                 sounds.append(sound)
             if transition.target is State.ERROR:
                 self._alarm_at = now
-        elif state is State.ERROR and now - self._alarm_at >= ALARM_REPEAT:
+                self._alarm_silenced = False  # a new error: heard again
+        elif state is State.ERROR and not self._alarm_silenced and now - self._alarm_at >= ALARM_REPEAT:
             sounds.append(Sound.ERROR)
             self._alarm_at = now
 
@@ -72,6 +75,10 @@ class Announcer:
         if self._warm_cell_now(inputs):
             sounds.append(Sound.WARNING)
         return sounds
+
+    def silence_alarm(self) -> None:
+        """The operator heard the error: its alarm does not sound again. A new error sounds as usual."""
+        self._alarm_silenced = True
 
     def _devices(self, inputs: Inputs) -> list[Sound]:
         sounds = []

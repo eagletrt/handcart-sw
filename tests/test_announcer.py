@@ -60,6 +60,15 @@ def test_the_alarm_sounds_again_while_in_error(announcer):
     assert announcer.sounds(10.0 + ALARM_REPEAT, inputs(), State.ERROR, None, "") == [Sound.ERROR]
 
 
+def test_a_silenced_alarm_stays_silent_until_the_next_error(announcer):
+    entered = moved(State.CHARGE, Event.FAULT, State.ERROR)
+    announcer.sounds(10.0, inputs(), State.ERROR, entered, "")
+    announcer.silence_alarm()
+    assert announcer.sounds(10.0 + 10 * ALARM_REPEAT, inputs(), State.ERROR, None, "") == []
+    again = moved(State.IDLE, Event.FAULT, State.ERROR)
+    assert announcer.sounds(1000.0, inputs(), State.ERROR, again, "") == [Sound.ERROR]
+
+
 def test_the_airs_opening_is_the_discharge(announcer):
     assert announcer.sounds(1.0, inputs(state=TsacState.TS_ON), State.READY, None, "") == []
     assert announcer.sounds(2.0, inputs(state=TsacState.IDLE), State.READY, None, "") == [Sound.DISCHARGE]

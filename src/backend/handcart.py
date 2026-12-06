@@ -124,8 +124,11 @@ class Handcart:
         return refusal
 
     def hush(self) -> None:
-        """The operator touched the screen or changed screen: the tune of a job done stops."""
+        """The operator touched the screen or used a control: the tune of a job done stops, and so does the
+        error alarm, which then does not sound again for this error."""
         self._player.hush()
+        if self._fsm.state is State.ERROR:
+            self._announcer.silence_alarm()
 
     def tone(self, frequency: float, seconds: float = TONE_SECONDS) -> None:
         """A plain tone on the buzzer, to measure how loud it is at each frequency (tones.RESPONSE)."""

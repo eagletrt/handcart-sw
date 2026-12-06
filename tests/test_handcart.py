@@ -6,6 +6,7 @@ import pytest
 from backend.canbus.bus import receive, send
 from backend.hal.fake import FakeHal
 from backend.handcart import Handcart
+from backend.sounds.announcer import ALARM_REPEAT
 from backend.sounds.tones import BUZZ
 from shared.models import Command, InputEvent, Sound, State, TsacState
 from sim.bms import SimBms
@@ -331,3 +332,19 @@ def test_a_tick_failing_inside_a_command_stops_the_backend(rig, monkeypatch):
     assert rig.handcart._command_id is None
     monkeypatch.undo()
     assert rig.run(0.1) is State.IDLE  # the PRECHARGE of the failed tick is not done later
+
+
+def test_a_control_silences_the_error_alarm_until_the_next_error(rig):
+    rig.run(1.0, until=State.IDLE)
+    rig.handcart.request(Command.PRECHARGE)
+    rig.run(3.0, until=State.READY)
+    rig.hal.open_at = "mushroom"
+    assert rig.run(1.0, until=State.ERROR) is State.ERROR
+    rig.handcart.tick()
+    assert rig.hal.buzzer is not None  # the alarm
+    rig.hal.press(InputEvent.UP)
+    rig.handcart.tick()
+    assert rig.hal.buzzer is None
+    before = rig.played().count(Sound.ERROR)
+    rig.run(ALARM_REPEAT * 2)
+    assert rig.played().count(Sound.ERROR) == before  # not again for this error

@@ -58,8 +58,9 @@ PRIORITY: dict[Sound, int] = {
     Sound.ERROR: 2,
 }
 
-# The long tunes for a job done: the operator touching the handcart means they heard it, and they stop
-HUSHED_BY_THE_OPERATOR = {Sound.CHARGE_DONE, Sound.BALANCING_DONE}
+# The operator touching the handcart means they heard it, and these stop: the long tunes for a job done,
+# and the error alarm (the screen still says what went wrong)
+HUSHED_BY_THE_OPERATOR = {Sound.CHARGE_DONE, Sound.BALANCING_DONE, Sound.ERROR}
 
 
 def length(sound: Sound) -> float:
@@ -86,7 +87,7 @@ class Player:
         self._sound, self._melody, self._started = None, [(frequency, seconds)], now
 
     def hush(self) -> None:
-        """Stop the tune playing, if it is one the operator may stop (never an alarm or a warning)."""
+        """Stop the sound playing, if the operator may stop it: a tune, the error alarm (never a warning)."""
         if self._sound in HUSHED_BY_THE_OPERATOR:
             self._sound, self._melody = None, []
 

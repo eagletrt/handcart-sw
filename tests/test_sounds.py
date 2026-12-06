@@ -49,11 +49,18 @@ def test_the_operator_can_stop_the_tune_of_a_job_done():
     assert player.frequency(10.01) is None
 
 
-def test_the_operator_cannot_stop_an_alarm():
+def test_the_operator_can_silence_the_error_alarm():
     player = Player()
     player.play(Sound.ERROR, now=10.0)
     player.hush()
-    assert player.frequency(10.01) == BUZZ
+    assert player.frequency(10.01) is None
+
+
+def test_the_operator_cannot_stop_a_warning():
+    player = Player()
+    player.play(Sound.WARNING, now=10.0)
+    player.hush()
+    assert player.frequency(10.01) is not None
 
 
 def test_the_signals_play_only_the_buzzers_loud_note():
