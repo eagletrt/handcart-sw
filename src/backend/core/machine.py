@@ -7,7 +7,7 @@ from collections.abc import Callable
 from shared.config import Config
 from shared.models import Command, Fault, State
 
-from .checks import BMS_BALANCING_STATES
+from .checks import BMS_BALANCING_STATES, delivering
 from .events import detect_events, detect_fault, status_message
 from .model import Event, Inputs, Outputs, Transition, Trigger
 from .rules import (
@@ -34,6 +34,7 @@ class ChargeFsm:
         self._entered_at = now
         self._refusal: str | None = None
         self._balancing_seen = False  # the BMS has reported BALANCING since balancing was asked
+        self._delivering_since: float | None = None  # the charger delivering, without a break, in this state
         self._listeners: list[Callable[[Transition], None]] = []
 
     def on_transition(self, listener: Callable[[Transition], None]) -> None:
@@ -51,6 +52,10 @@ class ChargeFsm:
 
         if self.state is State.BALANCING and inputs.bms.state in BMS_BALANCING_STATES:
             self._balancing_seen = True
+        if not delivering(inputs):
+            self._delivering_since = None
+        elif self._delivering_since is None:
+            self._delivering_since = inputs.now
 
         fault = None if self.state is State.ERROR else detect_fault(self._cfg, self.state, inputs)
         if fault:
@@ -65,7 +70,8 @@ class ChargeFsm:
 
     def _handle(self, inputs: Inputs, command: Command | None) -> None:
         elapsed = inputs.now - self._entered_at
-        events = detect_events(self._cfg, self.state, inputs, elapsed, self._balancing_seen)
+        delivering_for = 0.0 if self._delivering_since is None else inputs.now - self._delivering_since
+        events = detect_events(self._cfg, self.state, inputs, elapsed, self._balancing_seen, delivering_for)
 
         for event, reason in events:
             if event in OVERRIDE_EVENTS and self._fire(event, inputs.now, reason):
@@ -107,6 +113,8 @@ class ChargeFsm:
         self.message = reason
         self.fault = fault
         self._entered_at = now
+        # counted again in the new state: a charge started from CHARGE_DONE starts its count from 0
+        self._delivering_since = None
         if target is State.BALANCING:
             self._balancing_seen = False
         self.history.append(transition)

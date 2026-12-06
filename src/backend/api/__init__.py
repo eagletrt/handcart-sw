@@ -111,12 +111,12 @@ def create_app(
 
     @app.get("/api/system")
     async def system_info() -> SystemInfo:
-        return system.info()
+        return await asyncio.to_thread(system.info)  # git: in a thread, so the ticks go on meanwhile
 
     @app.post("/api/system/check")
     async def check_updates() -> SystemInfo:
         await asyncio.to_thread(system.check)  # git fetch: in a thread, so the ticks go on meanwhile
-        return system.info()
+        return await asyncio.to_thread(system.info)
 
     @app.post("/api/system/update", status_code=202)
     async def update() -> None:
@@ -126,15 +126,19 @@ def create_app(
     @app.post("/api/system/reboot", status_code=202)
     async def reboot() -> None:
         refuse_if(handcart.maintenance_problem() or system.not_installed())
-        handcart.record("system", Severity.NOTICE, "api", "Reboot", actor="api")
         await say_goodbye()
+        # the sound took a while, and other commands ran meanwhile (a PRECHARGE, say): ask again
+        refuse_if(handcart.maintenance_problem())
+        handcart.record("system", Severity.NOTICE, "api", "Reboot", actor="api")
         refuse_if(system.reboot())
 
     @app.post("/api/system/shutdown", status_code=202)
     async def shut_down() -> None:
         refuse_if(handcart.maintenance_problem() or system.not_installed())
-        handcart.record("system", Severity.NOTICE, "api", "Shut down", actor="api")
         await say_goodbye()
+        # the sound took a while, and other commands ran meanwhile (a PRECHARGE, say): ask again
+        refuse_if(handcart.maintenance_problem())
+        handcart.record("system", Severity.NOTICE, "api", "Shut down", actor="api")
         refuse_if(system.shut_down())
 
     async def say_goodbye() -> None:

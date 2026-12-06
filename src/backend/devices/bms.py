@@ -72,8 +72,10 @@ class Bms:
 
     @property
     def state(self) -> TsacState | None:
-        """The last state the BMS reported; None until then, or if it is not one this code knows."""
-        return self._state
+        """The last state the BMS reported; None until then, if it is not one this code knows, or while the
+        BMS is not answering: then its AIRs may have opened, or it may be rebooting, so its state is unknown.
+        """
+        return self._state if self.connected else None
 
     @property
     def connected(self) -> bool:
@@ -85,7 +87,7 @@ class Bms:
         known = [v for v in self._cells if v is not None]
         return BmsSnapshot(
             connected=self.connected,
-            state=self._state,
+            state=self.state,
             ts_voltage=self._ts_voltage,
             pack_voltage=self._pack_voltage,
             cell_min=min(known, default=None),

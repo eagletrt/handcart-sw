@@ -35,7 +35,8 @@ def cell_overvoltage(bms: BmsSnapshot, max_cell_voltage: float) -> bool:
 def error_kind(fault: Fault | None, bms: BmsSnapshot, pack: Accumulator) -> str:
     """Which picture explains an error, from why the state machine stopped (Status.fault): "mushroom",
     "offline" (the BMS or the charger stopped answering), "cell" (over its voltage limit), "hot",
-    "charger" (in error), "bms" (other BMS errors), or "loop" (open at another point, or anything else).
+    "charger" (in error), "bms" (other BMS errors), "setpoint" (outside the limits), or "loop" (open at
+    another point, or anything else).
 
     Never from the loop read now: in ERROR the handcart opens its SD relay itself, so the loop reads open
     from there on whatever the cause was.
@@ -52,6 +53,8 @@ def error_kind(fault: Fault | None, bms: BmsSnapshot, pack: Accumulator) -> str:
         return "bms"
     if fault is Fault.CHARGER:
         return "charger"
+    if fault is Fault.SETPOINT:
+        return "setpoint"
     return "loop"
 
 
@@ -72,11 +75,13 @@ def ts_discharging(state: State, bms: BmsSnapshot) -> bool:
 
 
 def details_screen(fault: Fault | None) -> str:
-    """The screen that shows more about an error: "cells", "charger" or "shutdown"."""
+    """The screen that shows more about an error: "cells", "charger", "charge" or "shutdown"."""
     if fault in (Fault.HOT, Fault.BMS, Fault.BMS_OFFLINE):
         return "cells"  # for a silent BMS, what it last sent
     if fault in (Fault.CHARGER, Fault.CHARGER_OFFLINE):
         return "charger"
+    if fault is Fault.SETPOINT:
+        return "charge"  # where the setpoints are shown and changed
     return "shutdown"
 
 

@@ -44,12 +44,18 @@ def detect_fault(cfg: Config, state: State, inputs: Inputs) -> tuple[Fault, str]
 
 
 def detect_events(
-    cfg: Config, state: State, inputs: Inputs, elapsed: float, balancing_seen: bool
+    cfg: Config,
+    state: State,
+    inputs: Inputs,
+    elapsed: float,
+    balancing_seen: bool,
+    delivering_for: float = 0.0,
 ) -> list[tuple[Event, str]]:
     """The events of this step, each with its message for the operator.
 
     Most events are reported in every state; TRANSITIONS ignores those that mean nothing in the current one.
     Timeouts depend on the state, since `elapsed` is the time since the current state was entered.
+    `delivering_for` is the time since the charger started delivering, in this state (0 if it is not).
     """
     bms, timing = inputs.bms, cfg.timing
     events: list[tuple[Event, str]] = []
@@ -64,7 +70,7 @@ def detect_events(
     else:
         events.append((Event.TS_OFF, "The BMS turned the TS off"))
 
-    if reason := charge_complete(cfg, inputs):
+    if reason := charge_complete(cfg, inputs, delivering_for):
         events.append((Event.CHARGE_COMPLETE, f"Charge complete: {reason}"))
 
     if state is State.PRECHARGE and bms.state is not TsacState.TS_ON:

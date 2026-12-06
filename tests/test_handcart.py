@@ -33,6 +33,7 @@ class Rig:
         self.bms = SimBms(primary, cfg.accumulator, speed=speed)
         self.charger = SimCharger(charger_db)
         self.charger_unplugged = False  # its frames stop reaching the bus
+        self.bms_unplugged = False  # the same, for the BMS
 
     def run(self, seconds: float, until: State | None = None) -> State:
         """Advance time; stop early once the handcart reaches `until`."""
@@ -44,7 +45,7 @@ class Rig:
                     self.charger.on_frame(frame)
             current = self.charger.tick(TICK, self.bms.ts_voltage)
             self.bms.tick(self.now, TICK, current)
-            frames = self.bms.frames(self.now)
+            frames = [] if self.bms_unplugged else self.bms.frames(self.now)
             if not self.charger_unplugged:
                 frames += self.charger.frames(self.now)
             for frame in frames:
@@ -299,3 +300,34 @@ def test_the_status_says_when_the_balancing_is_done(rig):
     assert rig.played()[-1] is Sound.BALANCING_DONE
     rig.handcart.request(Command.PRECHARGE)
     assert not rig.handcart.status().balancing_done  # until the next change
+
+
+def test_the_ts_discharges_when_the_bms_stops_answering_with_the_ts_on(rig):
+    """Its last state (TS_ON) is old: the AIRs may be open, so the discharge resistor goes in."""
+    rig.run(1.0, until=State.IDLE)
+    rig.handcart.request(Command.PRECHARGE)
+    rig.run(3.0, until=State.READY)
+    rig.handcart.request(Command.START_CHARGE)
+    rig.run(0.5)
+    assert not rig.hal.discharge
+
+    rig.bms_unplugged = True
+    assert rig.run(1.0) is State.ERROR
+    assert rig.handcart.status().bms.state is None
+    assert rig.hal.discharge
+
+
+def test_a_tick_failing_inside_a_command_stops_the_backend(rig, monkeypatch):
+    """The loop raises it at its next round; the next events are not blamed on that command."""
+    rig.run(1.0, until=State.IDLE)
+
+    def broken(now):
+        raise OSError("SPI gone")
+
+    monkeypatch.setattr(rig.hal, "poll", broken)
+    with pytest.raises(OSError):
+        rig.handcart.request(Command.PRECHARGE)
+    assert isinstance(rig.handcart.failure, OSError)
+    assert rig.handcart._command_id is None
+    monkeypatch.undo()
+    assert rig.run(0.1) is State.IDLE  # the PRECHARGE of the failed tick is not done later

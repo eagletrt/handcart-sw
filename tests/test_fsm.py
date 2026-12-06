@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 
 from backend.core import ChargeFsm, Event, Inputs
+from backend.core.checks import DONE_SETTLE_TIME
 from backend.core.events import CHARGE_DONE_TIMEOUT, CHARGER_START_TIME, NOT_DELIVERING
 from backend.core.rules import GUARDS, MODES, OVERRIDE_EVENTS, TRANSITIONS, TS_ON_STATES
 from backend.devices.charger import ChargerCommand
@@ -168,10 +169,31 @@ def test_normal_charge(bench):
     out = bench.go_to(State.CHARGE)
     assert out.ts_on and out.charger is ChargerCommand.CHARGE
 
-    bench.charger = replace(CHARGER, state=ChargerState.RUNNING_VC, voltage=bench.target, current=0.05)
-    out = bench.step()
+    bench.charger = replace(CHARGER, state=ChargerState.RUNNING_VC, voltage=bench.target, current=3.0)
+    bench.step()
+    bench.charger = replace(bench.charger, current=0.05)
+    out = bench.step(after=DONE_SETTLE_TIME)
     assert out.state is State.CHARGE_DONE
     assert out.ts_on and out.charger is ChargerCommand.STOP
+
+
+def test_a_top_off_charge_is_not_complete_before_the_current_ramps_up(bench):
+    """Pack just below the target: the charger starts (RUNNING) with 0 A, which is not "done"."""
+    bench.go_to(State.CHARGE)
+    bench.charger = replace(CHARGER, state=ChargerState.RUNNING_VC, voltage=bench.target - 0.5, current=0.0)
+    assert bench.step().state is State.CHARGE
+    assert bench.step(after=DONE_SETTLE_TIME / 2).state is State.CHARGE
+    assert bench.step(after=DONE_SETTLE_TIME / 2).state is State.CHARGE_DONE  # still 0 A: really full
+
+
+def test_the_settle_time_starts_again_when_the_charger_stops_delivering(bench):
+    bench.go_to(State.CHARGE)
+    bench.charger = replace(CHARGER, state=ChargerState.RUNNING_VC, voltage=bench.target, current=0.0)
+    bench.step(after=DONE_SETTLE_TIME - 1)
+    bench.charger = replace(bench.charger, state=ChargerState.STANDBY)
+    bench.step()
+    bench.charger = replace(bench.charger, state=ChargerState.RUNNING_VC)
+    assert bench.step(after=2).state is State.CHARGE
 
 
 def test_charge_is_not_complete_before_the_charger_starts(bench):
@@ -368,6 +390,15 @@ def test_reset_is_refused_while_the_cause_is_there(bench):
     assert "Still present" in out.refusal
 
     bench.bms = replace(bench.bms, errors=frozenset(), state=TsacState.IDLE)
+    assert bench.step(Command.RESET).state is State.CHECK
+
+
+def test_reset_is_accepted_while_the_bms_is_not_answering(bench):
+    """Rebooting after a TSAC reset, say: its last errors are old. CHECK waits for it."""
+    bench.go_to(State.IDLE)
+    bench.bms = replace(bench.bms, state=TsacState.ERROR)
+    assert bench.step().state is State.ERROR
+    bench.bms = replace(bench.bms, connected=False, state=None, errors=frozenset({"fault_x"}))
     assert bench.step(Command.RESET).state is State.CHECK
 
 

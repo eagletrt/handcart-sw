@@ -21,6 +21,9 @@ BMS_BALANCING_STATES = {TsacState.BALANCING_READ, TsacState.BALANCING_DISCHARGE}
 
 DONE_CURRENT = 0.1  # A: at the target voltage and below this current, the charge is complete
 DONE_VOLTAGE_MARGIN = 1.0  # V: this close to the target counts as reached
+# s the charger must have been delivering before a low current means "done": when it starts (RUNNING) its
+# current is still 0, and a pack already near the target would look charged before the current ramps up
+DONE_SETTLE_TIME = 5.0
 
 
 def bms_fault(cfg: Config, bms: BmsSnapshot) -> tuple[Fault, str] | None:
@@ -61,14 +64,16 @@ def cell_at_limit(cfg: Config, bms: BmsSnapshot) -> str | None:
     return None
 
 
-def charge_complete(cfg: Config, inputs: Inputs) -> str | None:
-    """Why the charge is complete, or None."""
+def charge_complete(cfg: Config, inputs: Inputs, delivering_for: float) -> str | None:
+    """Why the charge is complete, or None. delivering_for: s since the charger started delivering."""
     charger = inputs.charger
     if full := cell_at_limit(cfg, inputs.bms):
         return full
-    # Only while the charger delivers: before it starts (STANDBY) the current is 0 too
+    # Only once the charger has been delivering for a while: before it starts (STANDBY), and right after
+    # (RUNNING, still ramping up), the current is 0 too
     if (
         delivering(inputs)
+        and delivering_for >= DONE_SETTLE_TIME
         and charger.voltage is not None
         and charger.current is not None
         and charger.voltage >= inputs.target_voltage - DONE_VOLTAGE_MARGIN

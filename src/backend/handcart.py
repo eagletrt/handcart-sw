@@ -89,6 +89,8 @@ class Handcart:
         self._settings_file = settings_file  # if given, the settings are kept there across restarts
         self._load_settings()
         self._command: Command | None = None  # for the tick that request() runs
+        # a tick that failed inside request(): the control loop stops the backend as for its own ticks
+        self.failure: Exception | None = None
         self._inputs: deque[tuple[int, InputEvent]] = deque(maxlen=64)  # (number, event), for the frontend
         self._input_count = 0
         self._sounds: deque[tuple[int, Sound]] = deque(maxlen=64)  # (number, sound), for the frontend
@@ -102,8 +104,15 @@ class Handcart:
         sounds_before = self._sound_count
         command_id = self.record("command", Severity.INFO, "api", str(command), {"command": command}, "api")
         self._command_id = command_id
-        refusal = self.tick().refusal
-        self._command_id = None
+        try:
+            refusal = self.tick().refusal
+        except Exception as error:
+            # the control loop stops the backend at its next round (see failure): the API must not hide it
+            self.failure = error
+            raise
+        finally:
+            self._command = None  # never left for the next tick if this one failed before taking it
+            self._command_id = None
         if refusal is not None:
             self.record("refusal", Severity.NOTICE, "fsm", refusal, {"command": command}, cause_id=command_id)
         # A command is always heard: refused (the screen says why), or the sound of the state it led to
@@ -235,9 +244,10 @@ class Handcart:
             if cause_id is None:
                 cause_id = change_id
             self._record_transition(new_transition, inputs, cause_id)
-        if inputs.command is Command.RESET and self.bms.state is TsacState.ERROR:
+        if inputs.command is Command.RESET and self.bms.connected and self.bms.state is TsacState.ERROR:
             # a latched BMS fault never clears on its own: this forces it through a power cycle.
-            # RESET stays refused by cannot_reset until the mainboard actually comes back clean.
+            # Only to a BMS that answers: one rebooting from the last reset must not get another.
+            # RESET stays refused by cannot_reset while the mainboard reports the fault.
             send(self._bms_bus, self.bms.mainboard_reset_command())
         if (
             self._recorder is not None

@@ -231,7 +231,7 @@ class Sample(BaseModel):
 class SystemInfo(BaseModel):
     """The System page: this version, what is new on the branch, and what the last update did."""
 
-    version: str  # "4df5420 2026-10-21": commit and date
+    version: str | None  # "4df5420 2026-10-21": commit and date; None if git cannot tell
     branch: str  # the branch the handcart follows
     updates: list[str]  # commits on the branch not installed yet, newest first: "abc1234 feat: ..."
     checked_at: str | None  # "12:23", when the branch was last looked at; None if never yet

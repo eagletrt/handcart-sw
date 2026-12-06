@@ -111,6 +111,8 @@ async def run() -> None:
         last_ping = 0.0
         try:
             while True:
+                if handcart.failure is not None:
+                    raise handcart.failure  # a tick that failed inside a command, from the API
                 handcart.tick()
                 if time.monotonic() - last_ping >= WATCHDOG_PING:
                     notify_systemd("WATCHDOG=1")

@@ -15,7 +15,7 @@ from shared.models import Settings, State, Status, TsacState
 
 ERROR_ART = {
     kind: (Path(__file__).parent / "static" / "errors" / f"{kind}.svg").read_text()
-    for kind in ("cell", "hot", "mushroom", "loop", "bms", "offline", "charger")
+    for kind in ("cell", "hot", "mushroom", "loop", "bms", "offline", "charger", "setpoint")
 }
 PRECHARGE_PHASES = [
     (TsacState.AIRN_CHECK, "AIR− closed"),
@@ -273,6 +273,7 @@ class Error:
         text, icon = {
             "cells": ("View cells", "grid_view"),
             "charger": ("Charger", "ev_station"),
+            "charge": ("Setpoints", "tune"),
             "shutdown": ("Shutdown loop", "power"),
         }[screen]
         self._details.set_text(text)

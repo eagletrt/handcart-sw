@@ -106,7 +106,7 @@ class DebugWindow:
             return
         info = self._backend.system
         if info is not None:
-            self._version.set_text(f"Version {info.version} · branch {info.branch}")
+            self._version.set_text(f"Version {info.version or 'unknown'} · branch {info.branch}")
         now = time.monotonic()
         for event, chip in self._controls.items():
             chip.set_text(f"{CONTROL_NAMES[event]} {self._counts[event]}")

@@ -157,3 +157,17 @@ def test_a_tone_to_measure_the_buzzer(client):
     client.handcart.tick()
     assert client.hal.buzzer == 2500
     assert client.post("/api/buzzer/tone", json={"frequency": 50}).status_code == 422  # not for a buzzer
+
+
+def test_reboot_is_refused_if_something_started_during_the_goodbye(client, monkeypatch):
+    """A PRECHARGE sent while the power-off sound plays: the reboot must not cut it."""
+    rebooted = []
+    problems = iter([None, "Stop first: the handcart is in PRECHARGE"])
+    monkeypatch.setattr(client.handcart, "maintenance_problem", lambda: next(problems))
+    monkeypatch.setattr(System, "not_installed", lambda self: None)
+    monkeypatch.setattr(System, "reboot", lambda self: rebooted.append(True))
+    monkeypatch.setattr("backend.api.length", lambda sound: 0.0)
+    response = client.post("/api/system/reboot")
+    assert response.status_code == 422
+    assert "PRECHARGE" in response.json()["detail"]
+    assert not rebooted

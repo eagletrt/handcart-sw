@@ -74,7 +74,7 @@ class SystemWindow:
         if info is None:
             self._version.set_text("Reading the version…")
             return
-        self._version.set_text(f"Version {info.version} · branch {info.branch}")
+        self._version.set_text(f"Version {info.version or 'unknown'} · branch {info.branch}")
         self._last_update.set_visibility(info.last_update is not None)
         self._last_update.set_text(f"Last update: {info.last_update}")
         self._handcart_only.set_visibility(not info.on_handcart)

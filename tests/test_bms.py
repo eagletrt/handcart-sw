@@ -48,7 +48,7 @@ def test_back_after_being_away_its_old_state_is_forgotten(bms, bms_frame, clock,
     cellboards = {f"cellboard{i}_status": "IDLE" for i in range(1, cfg.accumulator.cellboards + 1)}
     bms.on_frame(bms_frame("TsacStatus", mainboard_status="PRECHARGE_CHECK", **cellboards))
     clock.now += cfg.timing.bms_presence_timeout + 0.01
-    assert bms.snapshot().state is TsacState.PRECHARGE  # away: still the last one it said
+    assert bms.state is None and bms.snapshot().state is None  # away: unknown, not the last one it said
     bms.on_frame(bms_frame("TsacMainboardCurrentInfo", current=0.0, power=0.0))  # back, not its status yet
     assert bms.connected and bms.snapshot().state is None
     bms.on_frame(bms_frame("TsacStatus", mainboard_status="IDLE", **cellboards))

@@ -92,7 +92,11 @@ def cannot_charge(cfg: Config, inputs: Inputs) -> str | None:
 
 
 def cannot_reset(cfg: Config, inputs: Inputs) -> str | None:
-    # With the TS off and the charger unpowered, only the BMS can still tell what is wrong
+    # With the TS off and the charger unpowered, only the BMS can still tell what is wrong.
+    # A BMS not answering (rebooting after a TSAC reset, say) tells nothing: its last errors are old.
+    # CHECK waits for it, and goes back to ERROR if it comes back with a fault.
+    if not inputs.bms.connected:
+        return None
     problem = bms_fault(cfg, inputs.bms)
     return f"Still present: {problem[1]}" if problem else None
 

@@ -59,6 +59,7 @@ def test_error_kind(cfg):
     assert error_kind(Fault.BMS_OFFLINE, hot, pack) == "offline"  # the readings of a silent BMS are old
     assert error_kind(Fault.CHARGER_OFFLINE, NO_BMS, pack) == "offline"
     assert error_kind(Fault.LOOP_OPEN, NO_BMS, pack) == "loop"
+    assert error_kind(Fault.SETPOINT, NO_BMS, pack) == "setpoint"  # the loop is closed: not its picture
 
 
 def test_details_open_the_screen_about_the_error():
@@ -69,6 +70,7 @@ def test_details_open_the_screen_about_the_error():
     assert details_screen(Fault.CHARGER_OFFLINE) == "charger"
     assert details_screen(Fault.MUSHROOM) == "shutdown"
     assert details_screen(Fault.LOOP_OPEN) == "shutdown"
+    assert details_screen(Fault.SETPOINT) == "charge"
 
 
 def test_hot_probes_by_index():

@@ -33,7 +33,7 @@ class System:
 
     def info(self) -> SystemInfo:
         return SystemInfo(
-            version=self._git("log", "-1", "--format=%h %cd", "--date=short"),
+            version=self._version(),
             branch=self._cfg.branch,
             updates=self._updates,
             checked_at=self._checked_at,
@@ -41,6 +41,14 @@ class System:
             last_update=self._last_update(),
             on_handcart=UPDATE_SERVICE.exists(),
         )
+
+    def _version(self) -> str | None:
+        """The installed commit, or None if git cannot tell (no repo, git missing, dubious ownership)."""
+        try:
+            return self._git("log", "-1", "--format=%h %cd", "--date=short")
+        except (OSError, subprocess.SubprocessError) as error:
+            log.warning("version unknown: %s", getattr(error, "stderr", None) or error)
+            return None
 
     def check(self) -> None:
         """Fetch the branch and list the commits not installed yet. Blocks for a few seconds at most."""

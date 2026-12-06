@@ -67,6 +67,9 @@ class Recorder:
         self._path = path
         self._clock = clock  # the wall clock: the record is read by people, at a date
         self._lock = threading.Lock()  # the rows waiting, shared by the ticks and the writing thread
+        # held by flush() from taking the rows to their commit: a read that flushes waits for a batch
+        # another thread took, so it never queries before rows recorded earlier are in the file
+        self._write_lock = threading.Lock()
         self._events: list[RecordedEvent] = []
         self._samples: list[Sample] = []
         self._wake = threading.Event()
@@ -134,6 +137,10 @@ class Recorder:
 
     def flush(self) -> None:
         """Write the rows waiting. Called by the thread; the reads call it too, to see the newest ones."""
+        with self._write_lock:
+            self._flush()
+
+    def _flush(self) -> None:
         with self._lock:
             events, self._events = self._events, []
             samples, self._samples = self._samples, []
