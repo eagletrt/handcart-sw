@@ -89,9 +89,10 @@ class BoardHal:
 
         Every result is read: 00 00 is also channel 0 at 0 V (the loop supply gone), not "nothing left".
         A result for another channel than expected (the ADC out of step, or not answering) is left out.
+        Only 16-bit transfers after the scan word: a single byte there takes half of channel 0 and spoils
+        channel 1, and every later result comes one channel ahead (seen on the handcart).
         """
         self._adc.transfer(scan_word())
-        self._adc.transfer(b"\x00")
         for expected in range(LAST_CHANNEL + 1):
             channel, volts = parse_result(self._adc.transfer(b"\x00\x00"), self._cfg.adc)
             if channel == expected:
